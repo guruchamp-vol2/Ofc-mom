@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: photo-wall
+    runtime: node
+    plan: free # free instances sleep after 15 min idle; switch to "starter" for the event so the live wall stays connected
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: EVENT_TITLE
+        value: Share Your Photos
+      - key: GOOGLE_DRIVE_FOLDER_ID
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REFRESH_TOKEN
+        sync: false
+      - key: UPLOAD_PASSCODE
+        sync: false
+      - key: DISPLAY_PASSCODE
+        sync: false

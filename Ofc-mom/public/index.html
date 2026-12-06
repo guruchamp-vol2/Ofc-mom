@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Share Your Photos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0907;
+      --card: #14120e;
+      --ink: #f5efe0;
+      --muted: #a39a86;
+      --accent: #d4af37;
+      --accent-2: #f3d98b;
+      --gold-deep: #a67c1f;
+      --ok: #7fd1a1;
+      --err: #ff8a80;
+      --line: #2e281d;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: radial-gradient(1000px 500px at 50% -20%, rgba(212,175,55,.18) 0%, transparent 60%), var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      padding: max(24px, env(safe-area-inset-top)) 16px 40px;
+    }
+    main { max-width: 520px; margin: 0 auto; }
+    h1 {
+      background: linear-gradient(180deg, #f9e7a8, #d4af37 55%, #a67c1f);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      font-family: Fraunces, Georgia, serif;
+      font-size: clamp(30px, 8vw, 42px);
+      line-height: 1.1;
+      margin: 8px 0 6px;
+      text-align: center;
+    }
+    .sub { text-align: center; color: var(--muted); margin: 0 0 24px; }
+    .card {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(243,217,139,.08);
+      border: 1px solid rgba(212,175,55,.35);
+    }
+    label { display: block; font-weight: 600; font-size: 14px; margin: 14px 0 6px; }
+    label:first-child { margin-top: 0; }
+    input[type=text], input[type=password], textarea {
+      width: 100%;
+      font: inherit;
+      font-size: 16px; /* prevents iOS zoom */
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #0e0d0a;
+      color: var(--ink);
+    }
+    textarea { resize: vertical; min-height: 64px; }
+    input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+
+    .pick {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .pick label {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 18px 10px;
+      border: 2px dashed rgba(212,175,55,.5);
+      border-radius: 16px;
+      background: rgba(212,175,55,.06);
+      cursor: pointer;
+      text-align: center;
+      font-weight: 600;
+      transition: transform .15s, background .15s;
+    }
+    .pick label:active { transform: scale(.97); }
+    .pick svg { width: 28px; height: 28px; stroke: var(--accent); }
+    .pick input { display: none; }
+
+    .previews {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .thumb {
+      position: relative;
+      aspect-ratio: 1;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #221e16;
+      animation: pop .25s ease-out;
+    }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb button {
+      position: absolute; top: 4px; right: 4px;
+      width: 24px; height: 24px; border-radius: 50%;
+      border: 0; background: rgba(0,0,0,.55); color: #fff;
+      font-size: 14px; line-height: 24px; cursor: pointer; padding: 0;
+    }
+    .thumb .state {
+      position: absolute; inset: 0;
+      display: grid; place-items: center;
+      font-size: 26px; color: #fff;
+      background: rgba(0,0,0,.35);
+    }
+    @keyframes pop { from { transform: scale(.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    .send {
+      margin-top: 18px;
+      width: 100%;
+      font: inherit; font-weight: 600; font-size: 17px;
+      padding: 15px;
+      border: 0; border-radius: 14px;
+      color: #1a1408;
+      background: linear-gradient(135deg, var(--gold-deep), var(--accent) 45%, var(--accent-2));
+      box-shadow: 0 8px 24px rgba(212, 175, 55, .3);
+      cursor: pointer;
+      transition: opacity .2s, transform .1s;
+    }
+    .send:active { transform: scale(.99); }
+    .send:disabled { opacity: .5; cursor: default; box-shadow: none; }
+
+    .progress { height: 8px; background: #262116; border-radius: 99px; overflow: hidden; margin-top: 14px; display: none; }
+    .progress > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .2s; }
+
+    .msg { margin-top: 14px; padding: 12px 14px; border-radius: 12px; font-size: 15px; display: none; }
+    .msg.ok { display: block; background: rgba(127,209,161,.1); color: var(--ok); }
+    .msg.err { display: block; background: rgba(255,138,128,.1); color: var(--err); }
+
+    .hint { color: var(--muted); font-size: 13px; text-align: center; margin-top: 18px; }
+    .hint a { color: var(--accent); }
+    .hidden { display: none !important; }
+
+    .burst { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 10; }
+    .burst i {
+      position: absolute; top: 50%; left: 50%;
+      width: 10px; height: 14px; border-radius: 2px;
+      animation: confetti 1.2s ease-out forwards;
+    }
+    @keyframes confetti {
+      to { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="title">Share Your Photos</h1>
+    <p class="sub">Your photos go straight to the big screen ✨</p>
+
+    <form class="card" id="form">
+      <div id="codeWrap" class="hidden">
+        <label for="code">Passcode</label>
+        <input type="password" id="code" autocomplete="off" />
+      </div>
+
+      <label for="name">Your name <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+      <input type="text" id="name" maxlength="60" autocomplete="name" placeholder="e.g. Aunt Priya" />
+
+      <label for="caption">Message <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+      <textarea id="caption" maxlength="140" placeholder="Say something nice…"></textarea>
+
+      <div class="pick">
+        <label>
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          Take photo
+          <input type="file" accept="image/*" capture="environment" id="camera" />
+        </label>
+        <label>
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          Choose photos
+          <input type="file" accept="image/*" multiple id="gallery" />
+        </label>
+      </div>
+
+      <div class="previews" id="previews"></div>
+      <div class="progress" id="progress"><div></div></div>
+      <button class="send" id="send" type="submit" disabled>Send photos</button>
+      <div class="msg" id="msg"></div>
+    </form>
+
+    <p class="hint">Watch the live wall at <a href="/display" target="_blank">/display</a></p>
+  </main>
+
+  <div class="burst" id="burst"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let files = [];
+    let maxMb = 25;
+    let needsCode = false;
+
+    fetch('/config').then(r => r.json()).then(cfg => {
+      document.title = cfg.title;
+      $('title').textContent = cfg.title;
+      maxMb = cfg.maxFileMb;
+      needsCode = cfg.needsUploadCode;
+      if (needsCode) {
+        $('codeWrap').classList.remove('hidden');
+        $('code').value = localStorage.getItem('uploadCode') || '';
+      }
+    }).catch(() => {});
+
+    $('name').value = localStorage.getItem('uploaderName') || '';
+
+    function addFiles(list) {
+      for (const f of list) {
+        if (!f.type.startsWith('image/')) continue;
+        if (f.size > maxMb * 1024 * 1024) { showMsg(`${f.name} is larger than ${maxMb} MB`, true); continue; }
+        files.push({ file: f, url: URL.createObjectURL(f) });
+      }
+      render();
+    }
+
+    function render() {
+      const box = $('previews');
+      box.innerHTML = '';
+      files.forEach((item, idx) => {
+        const d = document.createElement('div');
+        d.className = 'thumb';
+        d.innerHTML = `<img src="${item.url}" alt="">` +
+          (item.state ? `<div class="state">${item.state}</div>` : `<button type="button" aria-label="Remove">×</button>`);
+        const btn = d.querySelector('button');
+        if (btn) btn.onclick = () => { URL.revokeObjectURL(item.url); files.splice(idx, 1); render(); };
+        box.appendChild(d);
+      });
+      $('send').disabled = files.length === 0;
+      $('send').textContent = files.length > 1 ? `Send ${files.length} photos` : 'Send photo';
+    }
+
+    $('camera').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
+    $('gallery').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
+
+    function showMsg(text, isErr) {
+      const m = $('msg');
+      m.textContent = text;
+      m.className = 'msg ' + (isErr ? 'err' : 'ok');
+    }
+
+    function confetti() {
+      const colors = ['#d4af37', '#f3d98b', '#a67c1f', '#fff4cc', '#000000'];
+      const b = $('burst');
+      for (let i = 0; i < 60; i++) {
+        const c = document.createElement('i');
+        const a = Math.random() * Math.PI * 2, d = 150 + Math.random() * 250;
+        c.style.background = colors[i % colors.length];
+        c.style.setProperty('--x', Math.cos(a) * d + 'px');
+        c.style.setProperty('--y', Math.sin(a) * d + 'px');
+        c.style.setProperty('--r', Math.random() * 720 + 'deg');
+        b.appendChild(c);
+        setTimeout(() => c.remove(), 1300);
+      }
+    }
+
+    $('form').onsubmit = (e) => {
+      e.preventDefault();
+      if (!files.length) return;
+
+      const name = $('name').value.trim();
+      localStorage.setItem('uploaderName', name);
+      const code = $('code').value;
+      if (needsCode) localStorage.setItem('uploadCode', code);
+
+      const fd = new FormData();
+      fd.append('name', name);
+      fd.append('caption', $('caption').value.trim());
+      files.forEach(f => fd.append('photos', f.file, f.file.name));
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/upload');
+      if (needsCode) xhr.setRequestHeader('x-passcode', code);
+
+      const bar = $('progress');
+      bar.style.display = 'block';
+      bar.firstElementChild.style.width = '0';
+      $('send').disabled = true;
+      $('send').textContent = 'Uploading…';
+      $('msg').className = 'msg';
+
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) {
+          const pct = (ev.loaded / ev.total) * 100;
+          bar.firstElementChild.style.width = pct + '%';
+          if (pct >= 100) $('send').textContent = 'Saving…';
+        }
+      };
+
+      xhr.onload = () => {
+        bar.style.display = 'none';
+        let data = {};
+        try { data = JSON.parse(xhr.responseText); } catch {}
+        if (xhr.status === 200) {
+          const failed = (data.results || []).filter(r => !r.display && !r.drive);
+          const driveFailed = data.driveEnabled && (data.results || []).some(r => !r.drive);
+          const sent = files.length - failed.length;
+          files.forEach(f => URL.revokeObjectURL(f.url));
+          files = [];
+          $('caption').value = '';
+          render();
+          confetti();
+          let text = `🎉 ${sent} photo${sent === 1 ? '' : 's'} sent! Look up at the screen.`;
+          if (failed.length) text += ` (${failed.length} couldn't be processed.)`;
+          if (driveFailed) text += ' Some could not be saved to the album, though.';
+          showMsg(text, false);
+        } else {
+          render();
+          showMsg(data.error || 'Upload failed. Please try again.', true);
+        }
+      };
+      xhr.onerror = () => {
+        bar.style.display = 'none';
+        render();
+        showMsg('Network error. Check your connection and try again.', true);
+      };
+      xhr.send(fd);
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "ofc-mom-photo-wall",
+  "version": "1.0.0",
+  "description": "Upload photos to Google Drive and show them live on an animated display wall",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "get-token": "node scripts/get-refresh-token.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "googleapis": "^144.0.0",
+    "multer": "^1.4.5-lts.1",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.33.5"
+  }
+}

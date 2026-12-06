@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Live Photo Wall</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@500&display=swap" rel="stylesheet" />
+  <style>
+    :root { --card-w: 220px; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; }
+    body {
+      background: radial-gradient(1400px 900px at 50% -10%, rgba(212,175,55,.16) 0%, transparent 60%),
+                  radial-gradient(1000px 700px at 100% 110%, rgba(166,124,31,.14) 0%, transparent 60%),
+                  #070605;
+      font-family: Inter, system-ui, sans-serif;
+      color: #fff;
+      cursor: default;
+    }
+    body.idle { cursor: none; }
+
+    /* ---------- Wall of polaroids ---------- */
+    #wall { position: absolute; inset: 0; }
+    .polaroid {
+      position: absolute;
+      width: var(--card-w);
+      background: linear-gradient(160deg, #1b1812, #0d0c09);
+      border: 1px solid rgba(212,175,55,.55);
+      padding: 8px 8px 0;
+      border-radius: 3px;
+      box-shadow: 0 10px 25px rgba(0,0,0,.7), 0 0 0 1px rgba(0,0,0,.6), 0 0 18px rgba(212,175,55,.08);
+      transform-origin: center;
+      will-change: transform;
+    }
+    .polaroid .img {
+      width: 100%;
+      aspect-ratio: 1;
+      background: #222 center / cover no-repeat;
+    }
+    .polaroid .cap {
+      font-family: Caveat, cursive;
+      color: #e6c66a;
+      font-size: calc(var(--card-w) * 0.1);
+      line-height: 1.1;
+      height: calc(var(--card-w) * 0.2);
+      display: flex; align-items: center; justify-content: center;
+      text-align: center;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      padding: 0 4px;
+    }
+    .polaroid.enter { animation: drop .9s cubic-bezier(.2,.8,.2,1.1) both; }
+    @keyframes drop {
+      from { opacity: 0; transform: translateY(-40px) scale(1.25) rotate(var(--rot)); }
+      to   { opacity: 1; transform: translateY(0) scale(1) rotate(var(--rot)); }
+    }
+    .polaroid.leave { animation: fadeAway .8s ease-in forwards; }
+    @keyframes fadeAway { to { opacity: 0; transform: scale(.85) rotate(var(--rot)); } }
+
+    /* ---------- Spotlight ---------- */
+    #veil {
+      position: fixed; inset: 0;
+      background: rgba(10, 6, 14, .72);
+      backdrop-filter: blur(6px);
+      opacity: 0; pointer-events: none;
+      transition: opacity .6s ease;
+      z-index: 5000;
+    }
+    #veil.on { opacity: 1; }
+    #spot-layer { position: fixed; inset: 0; pointer-events: none; z-index: 5001; }
+    .spot {
+      position: absolute;
+      left: 50%; top: 50%;
+      background: linear-gradient(160deg, #1d1a13, #0b0a08);
+      border: 2px solid #d4af37;
+      padding: 18px 18px 0;
+      border-radius: 4px;
+      box-shadow: 0 30px 80px rgba(0,0,0,.8), 0 0 60px rgba(212,175,55,.25);
+      transform-origin: center;
+    }
+    .spot img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; margin: 0 auto; }
+    .spot .who {
+      font-family: Caveat, cursive;
+      color: #f3d98b;
+      text-align: center;
+      padding: 10px 6px 14px;
+      line-height: 1.15;
+    }
+    .spot .who .caption { display: block; font-size: 1.15em; }
+    .spot .who .name { display: block; font-size: .8em; color: #b8954a; }
+    .badge {
+      position: absolute; top: -22px; left: 50%;
+      transform: translateX(-50%) rotate(-3deg);
+      background: linear-gradient(135deg, #a67c1f, #d4af37 45%, #f3d98b);
+      color: #1a1408; font-weight: 600; font-size: 18px; letter-spacing: .04em;
+      padding: 8px 18px; border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(212,175,55,.45);
+      white-space: nowrap;
+    }
+    .badge.memory { background: #0b0a08; color: #f3d98b; border: 1.5px solid #d4af37; box-shadow: 0 8px 20px rgba(0,0,0,.6); }
+
+    .sparkle {
+      position: fixed; width: 8px; height: 8px; border-radius: 50%;
+      pointer-events: none; z-index: 5002;
+      animation: spark 1.4s ease-out forwards;
+    }
+    @keyframes spark {
+      0% { transform: translate(0,0) scale(1); opacity: 1; }
+      100% { transform: translate(var(--x), var(--y)) scale(.2); opacity: 0; }
+    }
+
+    /* ---------- Empty state & QR ---------- */
+    #empty {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 24px; text-align: center; padding: 40px;
+      transition: opacity .8s;
+    }
+    #empty.gone { opacity: 0; pointer-events: none; }
+    #empty h1 {
+      background: linear-gradient(180deg, #f9e7a8, #d4af37 55%, #a67c1f);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      font-family: Fraunces, Georgia, serif; font-size: clamp(36px, 6vw, 80px); margin: 0; }
+    #empty p { font-size: clamp(18px, 2vw, 28px); opacity: .8; margin: 0; }
+    #empty img { width: min(32vh, 320px); background: #fff; padding: 14px; border-radius: 18px; border: 3px solid #d4af37; box-shadow: 0 0 40px rgba(212,175,55,.3); }
+
+    #qr {
+      position: fixed; right: 20px; bottom: 20px; z-index: 4000;
+      background: #0b0a08; color: #f3d98b;
+      border: 1.5px solid #d4af37;
+      border-radius: 16px; padding: 10px 10px 8px;
+      text-align: center; font-size: 13px; font-weight: 500;
+      box-shadow: 0 10px 30px rgba(0,0,0,.4);
+      transition: opacity .5s;
+    }
+    #qr img { display: block; width: 120px; height: 120px; margin-bottom: 6px; border-radius: 8px; }
+    #qr.hidden { opacity: 0; }
+
+    #count {
+      position: fixed; left: 20px; bottom: 20px; z-index: 4000;
+      font-size: 15px; opacity: .8; color: #e6c66a;
+      display: flex; align-items: center; gap: 8px;
+    }
+    #count .dot { width: 9px; height: 9px; border-radius: 50%; background: #d4af37; box-shadow: 0 0 10px #d4af37; }
+    #count.off .dot { background: #f05a5a; box-shadow: 0 0 10px #f05a5a; }
+
+    #hint {
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,.5); padding: 8px 14px; border-radius: 999px;
+      font-size: 13px; opacity: 0; transition: opacity .4s; z-index: 6000; pointer-events: none;
+    }
+    body:not(.idle) #hint { opacity: .8; }
+  </style>
+</head>
+<body>
+  <div id="wall"></div>
+
+  <div id="empty">
+    <h1 id="emptyTitle">Share Your Photos</h1>
+    <p>Scan to add your photos to the wall</p>
+    <img src="/qr.svg" alt="QR code to upload photos" />
+  </div>
+
+  <div id="veil"></div>
+  <div id="spot-layer"></div>
+
+  <div id="qr"><img src="/qr.svg" alt="" />Scan to add photos</div>
+  <div id="count"><span class="dot"></span><span id="countText">Live</span></div>
+  <div id="hint">Click anywhere for full screen</div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const SPOT_MS = Number(params.get('hold') || 5000);     // how long a new photo stays in the spotlight
+    const REPLAY_AFTER_MS = Number(params.get('replay') || 15000); // idle time before replaying old photos (0 = off)
+    if (params.get('qr') === '0') document.getElementById('qr').style.display = 'none';
+
+    const wall = document.getElementById('wall');
+    const spotLayer = document.getElementById('spot-layer');
+    const veil = document.getElementById('veil');
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+    const rand = (a, b) => a + Math.random() * (b - a);
+
+    // ---------- Slot layout: a jittered grid that covers the screen ----------
+    let slots = [];        // { x, y, rot, el, photo }
+    let nextSlot = 0;
+    let z = 1;
+    let cardW = 220, cardH = 264;
+    const known = new Map(); // photo id -> photo
+
+    function buildSlots(count) {
+      const W = innerWidth, H = innerHeight;
+      // Pick a card size so the wall looks full but not crowded.
+      const target = Math.max(12, Math.min(40, count || 12));
+      cardW = Math.round(Math.max(150, Math.min(300, Math.sqrt((W * H) / target) * 0.82)));
+      cardH = Math.round(cardW * 1.2 + 8);
+      document.documentElement.style.setProperty('--card-w', cardW + 'px');
+
+      const cols = Math.max(2, Math.round(W / (cardW * 0.78)));
+      const rows = Math.max(2, Math.round(H / (cardH * 0.78)));
+      const cellW = W / cols, cellH = H / rows;
+      const list = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = c * cellW + cellW / 2 - cardW / 2 + rand(-cellW * .18, cellW * .18);
+          const y = r * cellH + cellH / 2 - cardH / 2 + rand(-cellH * .18, cellH * .18);
+          list.push({
+            // Keep every card fully on screen.
+            x: Math.max(10, Math.min(W - cardW - 10, x)),
+            y: Math.max(10, Math.min(H - cardH - 10, y)),
+            rot: rand(-9, 9),
+          });
+        }
+      }
+      // Shuffle so photos land all over the screen, not row by row.
+      for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [list[i], list[j]] = [list[j], list[i]];
+      }
+      return list;
+    }
+
+    function captionText(p) {
+      return p.caption || (p.uploader ? `♥ ${p.uploader}` : '');
+    }
+
+    function makeCard(p, slot) {
+      const el = document.createElement('div');
+      el.className = 'polaroid';
+      el.style.setProperty('--rot', slot.rot + 'deg');
+      el.style.left = slot.x + 'px';
+      el.style.top = slot.y + 'px';
+      el.style.transform = `rotate(${slot.rot}deg)`;
+      el.style.zIndex = ++z;
+      el.innerHTML = `<div class="img"></div><div class="cap"></div>`;
+      el.querySelector('.img').style.backgroundImage = `url("${p.url}")`;
+      el.querySelector('.cap').textContent = captionText(p);
+      return el;
+    }
+
+    // Reserve the next slot (oldest one gets replaced when the wall is full).
+    function takeSlot() {
+      const slot = slots[nextSlot % slots.length];
+      nextSlot++;
+      return slot;
+    }
+
+    function placeOnWall(p, slot, animate = true) {
+      if (slot.el) {
+        const old = slot.el;
+        old.classList.add('leave');
+        setTimeout(() => old.remove(), 800);
+      }
+      const el = makeCard(p, slot);
+      if (animate) el.classList.add('enter');
+      wall.appendChild(el);
+      slot.el = el;
+      slot.photo = p;
+    }
+
+    function relayout() {
+      const shown = slots.filter(s => s.photo).sort((a, b) => (+a.el.style.zIndex) - (+b.el.style.zIndex)).map(s => s.photo);
+      wall.innerHTML = '';
+      slots = buildSlots(Math.max(shown.length, known.size));
+      nextSlot = 0;
+      shown.slice(-slots.length).forEach(p => placeOnWall(p, takeSlot(), false));
+    }
+    let resizeTimer;
+    addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(relayout, 300); });
+
+    // ---------- Spotlight animation ----------
+    function sparkles(cx, cy) {
+      const colors = ['#d4af37', '#f3d98b', '#a67c1f', '#fff4cc', '#ffe08a'];
+      for (let i = 0; i < 40; i++) {
+        const s = document.createElement('div');
+        s.className = 'sparkle';
+        const a = Math.random() * Math.PI * 2, d = rand(180, 520);
+        s.style.left = cx + 'px'; s.style.top = cy + 'px';
+        s.style.background = colors[i % colors.length];
+        s.style.setProperty('--x', Math.cos(a) * d + 'px');
+        s.style.setProperty('--y', Math.sin(a) * d + 'px');
+        s.style.animationDelay = rand(0, 150) + 'ms';
+        document.body.appendChild(s);
+        setTimeout(() => s.remove(), 1700);
+      }
+    }
+
+    function loadImage(url) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => resolve(img));
+        img.onerror = reject;
+        img.src = url;
+      });
+    }
+
+    async function spotlight(p, { memory = false } = {}) {
+      let img;
+      try { img = await loadImage(p.url); } catch { return; }
+
+      // Size the big polaroid to fit the screen while keeping the photo's shape.
+      const maxW = innerWidth * 0.62, maxH = innerHeight * 0.66;
+      const ratio = img.naturalWidth / img.naturalHeight || 1;
+      let w = maxW, h = w / ratio;
+      if (h > maxH) { h = maxH; w = h * ratio; }
+      const fontPx = Math.max(26, Math.min(56, innerHeight * 0.045));
+
+      const card = document.createElement('div');
+      card.className = 'spot';
+      img.style.width = w + 'px';
+      img.style.height = h + 'px';
+      card.appendChild(img);
+      const cap = captionText(p);
+      if (p.caption || p.uploader) {
+        const who = document.createElement('div');
+        who.className = 'who';
+        who.style.fontSize = fontPx + 'px';
+        who.style.maxWidth = w + 'px';
+        if (p.caption) { const c = document.createElement('span'); c.className = 'caption'; c.textContent = p.caption; who.appendChild(c); }
+        if (p.uploader) { const n = document.createElement('span'); n.className = 'name'; n.textContent = '— ' + p.uploader; who.appendChild(n); }
+        card.appendChild(who);
+      } else {
+        card.style.paddingBottom = '18px';
+      }
+      const badge = document.createElement('div');
+      badge.className = 'badge' + (memory ? ' memory' : '');
+      badge.textContent = memory ? 'A moment from earlier' : '✨ Just shared';
+      card.appendChild(badge);
+
+      spotLayer.appendChild(card);
+      const cw = card.offsetWidth, ch = card.offsetHeight;
+      card.style.marginLeft = -cw / 2 + 'px';
+      card.style.marginTop = -ch / 2 + 'px';
+
+      veil.classList.add('on');
+      const startRot = rand(-25, 25);
+      await card.animate([
+        { transform: `translateY(${innerHeight * 0.6}px) scale(.3) rotate(${startRot}deg)`, opacity: 0 },
+        { transform: `translateY(-20px) scale(1.04) rotate(-3deg)`, opacity: 1, offset: .7 },
+        { transform: `translateY(0) scale(1) rotate(-1.5deg)`, opacity: 1 },
+      ], { duration: 1100, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }).finished;
+      if (!memory) sparkles(innerWidth / 2, innerHeight / 2);
+
+      // Gentle "breathing" while on screen.
+      const breathe = card.animate([
+        { transform: 'scale(1) rotate(-1.5deg)' },
+        { transform: 'scale(1.02) rotate(-0.5deg)' },
+        { transform: 'scale(1) rotate(-1.5deg)' },
+      ], { duration: 4000, iterations: Infinity, easing: 'ease-in-out' });
+
+      await sleep(memory ? Math.min(SPOT_MS, 4000) : SPOT_MS);
+      breathe.cancel();
+      badge.remove();
+
+      // Fly into its spot on the wall.
+      const slot = memory ? slots.find(s => s.photo && s.photo.id === p.id) : takeSlot();
+      veil.classList.remove('on');
+      if (!slot) {
+        await card.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.6)' }], { duration: 600, fill: 'forwards' }).finished;
+        card.remove();
+        return;
+      }
+      const tx = slot.x + cardW / 2 - innerWidth / 2;
+      const ty = slot.y + cardH / 2 - innerHeight / 2;
+      const scale = cardW / cw;
+      await card.animate([
+        { transform: 'translate(0,0) scale(1) rotate(-1.5deg)' },
+        { transform: `translate(${tx}px, ${ty}px) scale(${scale}) rotate(${slot.rot}deg)` },
+      ], { duration: 1000, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'forwards' }).finished;
+
+      if (memory) {
+        if (slot.el) slot.el.style.zIndex = ++z;
+      } else {
+        placeOnWall(p, slot, false);
+      }
+      card.remove();
+    }
+
+    // ---------- Queue so photos are shown one at a time ----------
+    const queue = [];
+    let busy = false;
+    let lastActivity = Date.now();
+
+    async function pump() {
+      if (busy) return;
+      busy = true;
+      while (queue.length) {
+        const job = queue.shift();
+        try { await spotlight(job.photo, job); } catch (e) { console.error(e); }
+        await sleep(350);
+      }
+      busy = false;
+    }
+
+    function addNew(p) {
+      if (known.has(p.id)) return;
+      known.set(p.id, p);
+      document.getElementById('empty').classList.add('gone');
+      updateCount();
+      // Grow the slot grid as the wall fills, up to its max size.
+      if (known.size > slots.length && slots.length < 40) relayout();
+      lastActivity = Date.now();
+      // If a burst of photos arrives, shorten the queue by putting extras straight on the wall.
+      if (queue.length >= 6) placeOnWall(p, takeSlot(), true);
+      else queue.push({ photo: p });
+      pump();
+    }
+
+    setInterval(() => {
+      if (!REPLAY_AFTER_MS || busy || queue.length) return;
+      if (Date.now() - lastActivity < REPLAY_AFTER_MS) return;
+      const filled = slots.filter(s => s.photo);
+      if (filled.length < 3) return;
+      const pick = filled[Math.floor(Math.random() * filled.length)].photo;
+      lastActivity = Date.now();
+      queue.push({ photo: pick, memory: true });
+      pump();
+    }, 2000);
+
+    function updateCount() {
+      document.getElementById('countText').textContent = `Live · ${known.size} photo${known.size === 1 ? '' : 's'}`;
+    }
+
+    // ---------- Real-time connection ----------
+    async function connect() {
+      let code = '';
+      try {
+        const cfg = await fetch('/config').then(r => r.json());
+        document.title = cfg.title + ' · Live';
+        document.getElementById('emptyTitle').textContent = cfg.title;
+        if (cfg.needsDisplayCode) {
+          code = params.get('code') || localStorage.getItem('displayCode') || prompt('Display passcode') || '';
+          localStorage.setItem('displayCode', code);
+        }
+      } catch {}
+
+      const es = new EventSource('/events' + (code ? `?code=${encodeURIComponent(code)}` : ''));
+      const countEl = document.getElementById('count');
+
+      es.addEventListener('init', (e) => {
+        countEl.classList.remove('off');
+        const list = JSON.parse(e.data); // newest first
+        const fresh = list.filter(p => !known.has(p.id));
+        if (!slots.length || fresh.length) {
+          list.forEach(p => known.set(p.id, p));
+          slots = buildSlots(known.size);
+          nextSlot = 0;
+          wall.innerHTML = '';
+          // Oldest first so the newest end up on top.
+          list.slice(0, slots.length).reverse().forEach((p, i) => {
+            const slot = takeSlot();
+            setTimeout(() => placeOnWall(p, slot, true), i * 120);
+          });
+        }
+        if (known.size) document.getElementById('empty').classList.add('gone');
+        updateCount();
+      });
+      es.addEventListener('photo', (e) => addNew(JSON.parse(e.data)));
+      es.onopen = () => countEl.classList.remove('off');
+      es.onerror = () => countEl.classList.add('off'); // EventSource reconnects by itself
+    }
+    connect();
+
+    // ---------- Full screen & hide cursor ----------
+    document.addEventListener('click', () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.();
+    });
+    let idleTimer;
+    function wake() {
+      document.body.classList.remove('idle');
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => document.body.classList.add('idle'), 2500);
+    }
+    addEventListener('mousemove', wake);
+    wake();
+  </script>
+</body>
+</html>
