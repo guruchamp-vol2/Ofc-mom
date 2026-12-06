@@ -49,6 +49,8 @@ Service accounts can't store files in a personal Gmail Drive, so the app uploads
 - Start command: `npm start`
 - Health check path: `/health`
 
+If deploying with the **Docker** runtime instead, keep the repository root as the build context and use the root-level `Dockerfile`. It packages the app from `Ofc-mom/`.
+
 ### Environment variables
 
 | Variable | Required | Description |
